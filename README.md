@@ -1,58 +1,48 @@
 # Free Server Keeper
 
-A small Node.js + GitHub Actions monitor for multiple Render services and MongoDB Atlas databases.
+A small Node.js + GitHub Actions monitor for multiple Render services. Each service's health endpoint should also verify its connected database when database health matters.
 
 ## What it does
 
 - Sends an HTTPS GET request to each configured Render health URL every 10 minutes.
-- Runs a MongoDB `ping` command against each configured Atlas connection once per day.
 - Supports manual runs from the Actions tab.
-- Keeps connection strings in GitHub Actions Secrets, not in the repository.
+- Keeps project URLs in GitHub Actions Secrets rather than committing them to this public repository.
+- Can check both the Render process and MongoDB through one health endpoint running inside Render. This avoids exposing MongoDB credentials or opening Atlas network access to GitHub-hosted runners.
 
 ## Configure projects
 
 Open **Settings → Secrets and variables → Actions → New repository secret**.
 
-Create a secret named `PROJECTS_JSON`. Its value must be a JSON array. Example (replace all example values):
+Create a secret named `PROJECTS_JSON`. Its value must be a non-empty JSON array. Example:
 
 ```json
 [
   {
-    "name": "Project One",
-    "renderUrl": "https://your-service.onrender.com/health",
-    "mongodbUri": "mongodb+srv://USERNAME:PASSWORD@YOUR-CLUSTER.mongodb.net/?retryWrites=true&w=majority"
+    "name": "Project Management System",
+    "renderUrl": "https://your-service.onrender.com/api/health"
   },
   {
-    "name": "Project Two",
+    "name": "Another Project",
     "renderUrl": "https://another-service.onrender.com/health"
-  },
-  {
-    "name": "Project Three",
-    "mongodbUri": "mongodb+srv://USERNAME:PASSWORD@YOUR-CLUSTER.mongodb.net/?retryWrites=true&w=majority"
   }
 ]
 ```
 
-Each project can have a Render URL, a MongoDB URI, or both. Add future projects by adding another object to this array. Do not commit real URLs containing credentials or database connection strings.
+Add future projects by adding another object to this array. Each URL must be HTTPS and should return a successful 2xx response. Do not put credentials or tokens in URLs.
 
-### Render URL guidance
+## Database health
 
-Use a lightweight, unauthenticated health endpoint that returns a successful HTTP status (2xx or 3xx). Prefer a dedicated `/health` endpoint that does not expose environment variables, database details, or other sensitive information. If your backend has no health endpoint, its public base URL can be used only if it safely responds to GET requests.
+For a service using MongoDB Atlas, make its health endpoint perform a lightweight database ping from the Render server. This keeps Atlas credentials on Render and avoids allowing GitHub Actions' changing outbound IP addresses in Atlas Network Access.
 
-### MongoDB Atlas guidance
-
-GitHub-hosted runner outbound IP addresses change, so a fixed-IP allowlist is not practical on standard hosted runners. Do not open Atlas to `0.0.0.0/0) without understanding the security implications. We should choose the safest practical network access option before adding database connection strings.
-
-Use a dedicated database user with the minimum permissions needed. Never use an application admin account if a restricted account is available.
+The Project Management System backend uses `/api/health`. It now returns HTTP 200 only when both the API and its MongoDB connection respond, and HTTP 503 when the database check fails. The response does not expose connection details or credentials.
 
 ## Run manually
 
-Open **Actions**, choose **Render keep-alive** or **MongoDB Atlas activity check**, then select **Run workflow**.
+Open **Actions → Render keep-alive → Run workflow**.
 
 ## Important limitations
 
 - GitHub scheduled workflows are best-effort and can start late. They are not an uptime guarantee.
 - A 10-minute Render ping is intended to stay inside the usual 15-minute idle window, but scheduling delays can still occur.
-- A daily MongoDB ping provides connection activity, but cannot guarantee Atlas will never pause or that a free-tier service will always be available.
+- A successful health check confirms only the checks implemented by that endpoint; it does not prove every application feature works.
 - GitHub Actions usage and public-repository policies can change. Check your account's current usage limits.
-- A successful HTTP response proves only that the configured endpoint responded; it does not prove every application feature works.
