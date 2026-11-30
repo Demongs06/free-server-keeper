@@ -1,0 +1,17 @@
+{
+  "name": "free-server-keeper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scheduled health checks for multiple Render services and MongoDB Atlas databases.",
+  "type": "module",
+  "scripts": {
+    "check:render": "node src/render-check.js",
+    "check:mongodb": "node src/mongodb-check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mongodb": "^6.21.0"
+  }
+}
