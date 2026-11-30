@@ -1,0 +1,31 @@
+name: MongoDB Atlas activity check
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mongodb-activity-check
+  cancel-in-progress: false
+
+jobs:
+  ping-mongodb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --omit=dev
+      - name: Check configured MongoDB databases
+        env:
+          PROJECTS_JSON: ${{ secrets.PROJECTS_JSON }}
+        run: npm run check:mongodb
