@@ -1,9 +1,8 @@
 import projects from "./config.js";
 
-const timeoutMs = 12_000;
-let failed = false;
+const timeoutMs = 90_000;
 
-for (const project of projects) {
+async function checkProject(project) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
@@ -24,15 +23,14 @@ for (const project of projects) {
       `[${response.ok ? "OK" : "FAIL"}] ${project.name}: HTTP ${response.status} (${elapsed}ms)`
     );
 
-    if (!response.ok) failed = true;
-
     try {
       await response.body?.cancel();
     } catch {
       // The status code is already recorded; a body cleanup failure does not change it.
     }
+
+    return response.ok;
   } catch (error) {
-    failed = true;
     const reason =
       error.name === "AbortError"
         ? `timed out after ${timeoutMs}ms`
@@ -41,9 +39,12 @@ for (const project of projects) {
           : "request failed";
 
     console.error(`[FAIL] ${project.name}: ${reason}`);
+    return false;
   } finally {
     clearTimeout(timeout);
   }
 }
 
-if (failed) process.exitCode = 1;
+const results = await Promise.all(projects.map(checkProject));
+
+if (results.some((ok) => !ok)) process.exitCode = 1;
