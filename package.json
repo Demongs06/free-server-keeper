@@ -5,7 +5,8 @@
   "description": "Scheduled health checks for multiple Render services and their connected databases.",
   "type": "module",
   "scripts": {
-    "check:render": "node src/render-check.js"
+    "check:render": "node src/render-check.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
