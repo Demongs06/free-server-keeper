@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProjects } from "../src/config.js";
+
+process.env.PROJECTS_JSON = JSON.stringify([
+  { name: "API", renderUrl: "https://example-service.onrender.com/api/health" }
+]);
+const { parseProjects } = await import("../src/config.js");
 
 const valid = JSON.stringify([
   {
