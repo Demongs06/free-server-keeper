@@ -2,7 +2,8 @@ name: Render keep-alive
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # ponytail: Offset from the hour to reduce contention with top-of-hour scheduled workloads.
+    - cron: "2-59/5 * * * *"
   workflow_dispatch:
 
 permissions:
