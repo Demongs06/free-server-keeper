@@ -2,6 +2,25 @@ import projects from "./config.js";
 
 const timeoutMs = 90_000;
 const retryDelayMs = 12_000;
+const rateLimitRetryDelayMs = 60_000;
+const requestSpacingMs = 3_000;
+
+function getRetryDelay(response) {
+  const retryAfter = response.headers.get("retry-after");
+
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const retryAt = Number.isFinite(seconds)
+      ? Date.now() + seconds * 1_000
+      : Date.parse(retryAfter);
+
+    if (Number.isFinite(retryAt)) {
+      return Math.min(120_000, Math.max(0, retryAt - Date.now()));
+    }
+  }
+
+  return rateLimitRetryDelayMs;
+}
 
 async function checkProject(project) {
   const startedAt = Date.now();
@@ -21,6 +40,9 @@ async function checkProject(project) {
         redirect: "error"
       });
 
+      const retryAfterMs =
+        response.status === 429 ? getRetryDelay(response) : undefined;
+
       try {
         await response.body?.cancel();
       } catch {
@@ -29,7 +51,7 @@ async function checkProject(project) {
 
       return response.ok
         ? { ok: true, status: response.status }
-        : { ok: false, reason: `HTTP ${response.status}` };
+        : { ok: false, reason: `HTTP ${response.status}`, retryAfterMs };
     } catch (error) {
       const reason =
         error.name === "AbortError"
@@ -48,10 +70,11 @@ async function checkProject(project) {
   let attempts = 1;
 
   if (!result.ok) {
+    const delayMs = result.retryAfterMs ?? retryDelayMs;
     console.warn(
-      `[RETRY] ${project.name}: ${result.reason}; retrying in ${retryDelayMs}ms`
+      `[RETRY] ${project.name}: ${result.reason}; retrying in ${delayMs}ms`
     );
-    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
     result = await request();
     attempts = 2;
   }
@@ -71,6 +94,14 @@ async function checkProject(project) {
   return result.ok;
 }
 
-const results = await Promise.all(projects.map(checkProject));
+let failed = false;
 
-if (results.some((ok) => !ok)) process.exitCode = 1;
+for (const [index, project] of projects.entries()) {
+  if (index > 0) {
+    await new Promise((resolve) => setTimeout(resolve, requestSpacingMs));
+  }
+
+  if (!(await checkProject(project))) failed = true;
+}
+
+if (failed) process.exitCode = 1;
